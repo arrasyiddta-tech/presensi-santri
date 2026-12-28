@@ -137,7 +137,9 @@
     .btn-outline { background: #fff; color: var(--text); border: 1px solid #cbd5e1; }
     .btn-sm { padding: 6px 11px; font-size: 0.8rem; }
 
-    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #0f172a; min-height: 240px; }
+    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #0f172a; min-height: 260px; position: relative; }
+    #reader video { width: 100% !important; height: auto !important; object-fit: cover; display: block; border-radius: 10px; }
+    #reader__scan_region img { max-width: 100%; }
     .cam-controls {
       display: flex;
       gap: 8px;
@@ -669,7 +671,13 @@
 
         await html5QrCode.start(
           camConfig,
-          { fps: 10, qrbox: { width: 230, height: 150 } },
+          {
+            fps: 10,
+            qrbox: (viewfinderWidth, viewfinderHeight) => ({
+              width: Math.floor(viewfinderWidth * 0.92),
+              height: Math.floor(viewfinderHeight * 0.92)
+            })
+          },
           (decodedText) => recordAttendance(decodedText, null, true)
         );
         isCameraRunning = true;
