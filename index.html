@@ -257,7 +257,7 @@
           </h2>
 
           <div class="hint-box">
-            Kamera otomatis memilih <b>kamera belakang di HP</b> atau <b>kamera tambahan / webcam USB</b> di laptop/PC. Tetap mendukung scanner USB/Bluetooth.
+            Kamera otomatis memilih <b>kamera belakang di HP</b> atau <b>kamera tambahan / webcam USB</b> di laptop/PC. Jika belum muncul, klik <b>Aktifkan Kamera</b>.
           </div>
 
           <div class="status-pills">
@@ -373,7 +373,7 @@
 
   <script>
     const STORAGE_KEY = 'eraport_mdtu_ar_rasyid_v2';
-    const CFG_KEY = 'epresensi_cfg_v3';
+    const CFG_KEY = 'epresensi_cfg_v4';
 
     let config = Object.assign({
       SUPABASE_URL: 'https://twdiyflzdyenmygewvfg.supabase.co',
@@ -387,6 +387,7 @@
     let currentStatus = 'H';
     let html5QrCode = null;
     let isCameraRunning = false;
+    let isCameraBusy = false;
     let syncTimer = null;
     let lastScan = { code: '', ts: 0 };
 
@@ -398,7 +399,7 @@
       t.textContent = msg;
       t.style.display = 'block';
       clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.style.display = 'none', 3000);
+      t._timer = setTimeout(() => t.style.display = 'none', 3200);
     }
 
     function setCloudBadge(status, text) {
@@ -582,19 +583,19 @@
       document.getElementById('barcodeInput').focus();
     }
 
-    // ---- Deteksi Kamera HP & Kamera Tambahan (USB/Webcam) ----
+    // ---- Deteksi & Kontrol Kamera (Anti Error "Cannot clear while scan is ongoing") ----
     async function loadCameras(autoToast = false) {
       const sel = document.getElementById('cameraSelect');
       if (typeof Html5Qrcode === 'undefined') {
         sel.innerHTML = '<option value="">Library kamera tidak tersedia (offline)</option>';
-        return;
+        return [];
       }
       try {
         const devices = await Html5Qrcode.getCameras();
         if (!devices || !devices.length) {
           sel.innerHTML = '<option value="">Kamera tidak ditemukan</option>';
           if (autoToast) showToast('Tidak ada kamera terdeteksi.');
-          return;
+          return [];
         }
         const savedId = localStorage.getItem('epresensi_cam_id') || '';
         sel.innerHTML = devices.map((d, idx) => {
@@ -602,7 +603,6 @@
           return `<option value="${d.id}">${label}</option>`;
         }).join('');
 
-        // Prioritas: kamera tersimpan > kamera belakang (HP) > kamera eksternal/USB > kamera pertama
         const preferred =
           devices.find(d => d.id === savedId) ||
           devices.find(d => /back|rear|belakang|environment/i.test(d.label || '')) ||
@@ -610,51 +610,77 @@
           devices[0];
         if (preferred) sel.value = preferred.id;
         if (autoToast) showToast(`Ditemukan ${devices.length} kamera.`);
+        return devices;
       } catch (err) {
         sel.innerHTML = '<option value="">Izinkan akses kamera di browser</option>';
+        return [];
       }
     }
 
     document.getElementById('cameraSelect').addEventListener('change', async (e) => {
       localStorage.setItem('epresensi_cam_id', e.target.value);
-      if (isCameraRunning) {
+      if (isCameraRunning || isCameraBusy) {
         await stopCamera();
-        startCamera();
+        setTimeout(() => startCamera(), 150);
       }
     });
 
+    async function stopCamera() {
+      if (!html5QrCode) return;
+      try {
+        if (html5QrCode.isScanning || isCameraRunning) {
+          await html5QrCode.stop();
+        }
+      } catch (e) {}
+      try {
+        await html5QrCode.clear();
+      } catch (e) {}
+      isCameraRunning = false;
+      isCameraBusy = false;
+      document.getElementById('btnStartCam').style.display = 'inline-flex';
+      document.getElementById('btnStopCam').style.display = 'none';
+    }
+
     async function startCamera() {
+      if (isCameraBusy) return;
       if (typeof Html5Qrcode === 'undefined') {
         showToast('Library kamera tidak tersedia (mode offline). Gunakan scanner USB.');
         return;
       }
-      if (!html5QrCode) html5QrCode = new Html5Qrcode('reader');
-      const sel = document.getElementById('cameraSelect');
-      let cameraConfig = sel.value ? { deviceId: { exact: sel.value } } : { facingMode: 'environment' };
+      isCameraBusy = true;
       try {
+        // Selalu bersihkan sesi scan lama jika masih aktif (fix error Android/Chrome)
+        if (html5QrCode) {
+          try {
+            if (html5QrCode.isScanning || isCameraRunning) {
+              await html5QrCode.stop();
+            }
+          } catch (e) {}
+          try {
+            await html5QrCode.clear();
+          } catch (e) {}
+        }
+        html5QrCode = new Html5Qrcode('reader');
+
+        const sel = document.getElementById('cameraSelect');
+        const camConfig = sel.value
+          ? { deviceId: { exact: sel.value } }
+          : { facingMode: 'environment' };
+
         await html5QrCode.start(
-          cameraConfig,
-          { fps: 10, qrbox: { width: 240, height: 150 }, aspectRatio: 1.333 },
+          camConfig,
+          { fps: 10, qrbox: { width: 230, height: 150 } },
           (decodedText) => recordAttendance(decodedText, null, true)
         );
         isCameraRunning = true;
         document.getElementById('btnStartCam').style.display = 'none';
         document.getElementById('btnStopCam').style.display = 'inline-flex';
-        // Muat ulang label kamera setelah izin diberikan
         loadCameras(false);
       } catch (err) {
-        showToast('Gagal membuka kamera: ' + err + '. Pastikan diakses lewat HTTPS/localhost.');
-      }
-    }
-
-    async function stopCamera() {
-      if (html5QrCode && isCameraRunning) {
-        try {
-          await html5QrCode.stop();
-        } catch (e) {}
         isCameraRunning = false;
-        document.getElementById('btnStartCam').style.display = 'inline-flex';
-        document.getElementById('btnStopCam').style.display = 'none';
+        showToast('Gagal membuka kamera: ' + err);
+      } finally {
+        isCameraBusy = false;
       }
     }
 
@@ -806,10 +832,8 @@
     loadLocal();
     renderAll();
     syncFromCloud(false);
-    // Deteksi kamera otomatis & langsung aktifkan saat halaman dibuka
-    loadCameras(false).then(() => {
-      startCamera();
-    });
+    // Hanya deteksi daftar kamera saat awal dibuka (tidak memaksa auto-start agar tidak bentrok di HP)
+    loadCameras(false);
     setInterval(() => { if (document.visibilityState === 'visible') syncFromCloud(false); }, 15000);
   </script>
 </body>
