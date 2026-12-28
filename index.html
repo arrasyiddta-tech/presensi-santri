@@ -135,9 +135,17 @@
     .btn:hover { opacity: 0.92; }
     .btn-secondary { background: var(--secondary); }
     .btn-outline { background: #fff; color: var(--text); border: 1px solid #cbd5e1; }
-    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+    .btn-sm { padding: 6px 11px; font-size: 0.8rem; }
 
-    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #0f172a; min-height: 220px; }
+    #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #0f172a; min-height: 240px; }
+    .cam-controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 10px;
+    }
+    .cam-controls select { flex: 1; min-width: 180px; padding: 7px 10px; font-size: 0.82rem; }
     .status-pills { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
     .pill {
       padding: 7px 14px;
@@ -249,7 +257,7 @@
           </h2>
 
           <div class="hint-box">
-            Gunakan langsung <b>Kartu Barcode / QR yang sudah ada di e-Raport</b>. Mendukung scanner USB/Bluetooth maupun kamera HP/laptop.
+            Kamera otomatis memilih <b>kamera belakang di HP</b> atau <b>kamera tambahan / webcam USB</b> di laptop/PC. Tetap mendukung scanner USB/Bluetooth.
           </div>
 
           <div class="status-pills">
@@ -260,7 +268,7 @@
           </div>
 
           <div style="display:flex;gap:8px;margin-bottom:10px;">
-            <input type="text" id="barcodeInput" placeholder="Arahkan scanner ke barcode/QR e-Raport..." autofocus />
+            <input type="text" id="barcodeInput" placeholder="Arahkan scanner ke barcode/QR e-Raport..." />
             <button class="btn" onclick="handleManualScan()">Catat</button>
           </div>
           <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;color:var(--muted);margin-bottom:12px;cursor:pointer;">
@@ -268,8 +276,12 @@
           </label>
 
           <div id="reader"></div>
-          <div style="display:flex;gap:8px;margin-top:10px;">
+          <div class="cam-controls">
+            <select id="cameraSelect" title="Pilih kamera HP atau kamera tambahan USB">
+              <option value="">Mendeteksi kamera...</option>
+            </select>
             <button class="btn btn-secondary btn-sm" id="btnStartCam" onclick="startCamera()">Aktifkan Kamera</button>
+            <button class="btn btn-outline btn-sm" id="btnRefreshCam" onclick="loadCameras(true)" title="Muat ulang daftar kamera">Refresh</button>
             <button class="btn btn-outline btn-sm" id="btnStopCam" onclick="stopCamera()" style="display:none;">Hentikan Kamera</button>
           </div>
           <div id="scanFeedback" class="scan-feedback"></div>
@@ -326,7 +338,7 @@
       <div class="card">
         <h2>Sinkronisasi e-Raport (Supabase Cloud)</h2>
         <p style="font-size:0.86rem;color:var(--muted);margin-bottom:14px;">
-          Terhubung otomatis ke tabel <code>eraport_state</code> (baris <code>mdtu_ar_rasyid_main</code>) yang sama dengan e-Raport MDTU AR-RASYID. Tidak perlu membuat ulang barcode—seluruh scan barcode/QR e-Raport langsung disimpan ke database yang sama.
+          Terhubung otomatis ke tabel <code>eraport_state</code> (baris <code>mdtu_ar_rasyid_main</code>) yang sama dengan e-Raport MDTU AR-RASYID. Seluruh scan barcode/QR e-Raport langsung disimpan ke database yang sama.
         </p>
         <div class="grid-2">
           <div>
@@ -361,7 +373,7 @@
 
   <script>
     const STORAGE_KEY = 'eraport_mdtu_ar_rasyid_v2';
-    const CFG_KEY = 'epresensi_cfg_v2';
+    const CFG_KEY = 'epresensi_cfg_v3';
 
     let config = Object.assign({
       SUPABASE_URL: 'https://twdiyflzdyenmygewvfg.supabase.co',
@@ -374,6 +386,7 @@
     let appState = null;
     let currentStatus = 'H';
     let html5QrCode = null;
+    let isCameraRunning = false;
     let syncTimer = null;
     let lastScan = { code: '', ts: 0 };
 
@@ -385,7 +398,7 @@
       t.textContent = msg;
       t.style.display = 'block';
       clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.style.display = 'none', 2800);
+      t._timer = setTimeout(() => t.style.display = 'none', 3000);
     }
 
     function setCloudBadge(status, text) {
@@ -478,10 +491,6 @@
       }
     }
 
-    // Parse berbagai format barcode/QR yang sudah ada di e-Raport:
-    // 1. NIS langsung (mis. 262740001)
-    // 2. URL QR Kartu ID Santri (mis. https://...?nis=262740001&t=...)
-    // 3. JSON / teks dengan pemisah
     function parseCode(raw) {
       const s = String(raw || '').trim();
       if (!s) return '';
@@ -504,7 +513,6 @@
     function recordAttendance(nisRaw, statusOverride, fromCamera = false) {
       const nis = parseCode(nisRaw);
       const nowMs = Date.now();
-      // Cooldown 2 detik untuk scan kamera agar tidak terpanggil berulang-ulang
       if (fromCamera && lastScan.code === nis && (nowMs - lastScan.ts) < 2000) return;
       lastScan = { code: nis, ts: nowMs };
 
@@ -574,28 +582,79 @@
       document.getElementById('barcodeInput').focus();
     }
 
-    function startCamera() {
+    // ---- Deteksi Kamera HP & Kamera Tambahan (USB/Webcam) ----
+    async function loadCameras(autoToast = false) {
+      const sel = document.getElementById('cameraSelect');
+      if (typeof Html5Qrcode === 'undefined') {
+        sel.innerHTML = '<option value="">Library kamera tidak tersedia (offline)</option>';
+        return;
+      }
+      try {
+        const devices = await Html5Qrcode.getCameras();
+        if (!devices || !devices.length) {
+          sel.innerHTML = '<option value="">Kamera tidak ditemukan</option>';
+          if (autoToast) showToast('Tidak ada kamera terdeteksi.');
+          return;
+        }
+        const savedId = localStorage.getItem('epresensi_cam_id') || '';
+        sel.innerHTML = devices.map((d, idx) => {
+          const label = d.label || `Kamera ${idx + 1}`;
+          return `<option value="${d.id}">${label}</option>`;
+        }).join('');
+
+        // Prioritas: kamera tersimpan > kamera belakang (HP) > kamera eksternal/USB > kamera pertama
+        const preferred =
+          devices.find(d => d.id === savedId) ||
+          devices.find(d => /back|rear|belakang|environment/i.test(d.label || '')) ||
+          devices.find(d => /usb|external|webcam|logitech|hd/i.test(d.label || '')) ||
+          devices[0];
+        if (preferred) sel.value = preferred.id;
+        if (autoToast) showToast(`Ditemukan ${devices.length} kamera.`);
+      } catch (err) {
+        sel.innerHTML = '<option value="">Izinkan akses kamera di browser</option>';
+      }
+    }
+
+    document.getElementById('cameraSelect').addEventListener('change', async (e) => {
+      localStorage.setItem('epresensi_cam_id', e.target.value);
+      if (isCameraRunning) {
+        await stopCamera();
+        startCamera();
+      }
+    });
+
+    async function startCamera() {
       if (typeof Html5Qrcode === 'undefined') {
         showToast('Library kamera tidak tersedia (mode offline). Gunakan scanner USB.');
         return;
       }
-      html5QrCode = new Html5Qrcode('reader');
-      html5QrCode.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 230, height: 150 } },
-        (decodedText) => recordAttendance(decodedText, null, true)
-      ).then(() => {
+      if (!html5QrCode) html5QrCode = new Html5Qrcode('reader');
+      const sel = document.getElementById('cameraSelect');
+      let cameraConfig = sel.value ? { deviceId: { exact: sel.value } } : { facingMode: 'environment' };
+      try {
+        await html5QrCode.start(
+          cameraConfig,
+          { fps: 10, qrbox: { width: 240, height: 150 }, aspectRatio: 1.333 },
+          (decodedText) => recordAttendance(decodedText, null, true)
+        );
+        isCameraRunning = true;
         document.getElementById('btnStartCam').style.display = 'none';
         document.getElementById('btnStopCam').style.display = 'inline-flex';
-      }).catch(err => showToast('Tidak bisa membuka kamera: ' + err));
+        // Muat ulang label kamera setelah izin diberikan
+        loadCameras(false);
+      } catch (err) {
+        showToast('Gagal membuka kamera: ' + err + '. Pastikan diakses lewat HTTPS/localhost.');
+      }
     }
 
-    function stopCamera() {
-      if (html5QrCode) {
-        html5QrCode.stop().then(() => {
-          document.getElementById('btnStartCam').style.display = 'inline-flex';
-          document.getElementById('btnStopCam').style.display = 'none';
-        });
+    async function stopCamera() {
+      if (html5QrCode && isCameraRunning) {
+        try {
+          await html5QrCode.stop();
+        } catch (e) {}
+        isCameraRunning = false;
+        document.getElementById('btnStartCam').style.display = 'inline-flex';
+        document.getElementById('btnStopCam').style.display = 'none';
       }
     }
 
@@ -747,6 +806,10 @@
     loadLocal();
     renderAll();
     syncFromCloud(false);
+    // Deteksi kamera otomatis & langsung aktifkan saat halaman dibuka
+    loadCameras(false).then(() => {
+      startCamera();
+    });
     setInterval(() => { if (document.visibilityState === 'visible') syncFromCloud(false); }, 15000);
   </script>
 </body>
