@@ -3,9 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>e-Presensi Barcode - MDTU AR-RASYID</title>
+  <title>e-Presensi Barcode &bull; MDTU AR-RASYID</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
   <style>
     :root {
       --primary: #065f46;
@@ -24,7 +23,6 @@
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
     body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; }
 
-    /* Header */
     header {
       background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
       color: #fff;
@@ -56,7 +54,6 @@
     .dot.online { background: #4ade80; box-shadow: 0 0 8px #4ade80; }
     .dot.error { background: #f87171; }
 
-    /* Tabs */
     nav.tabs {
       display: flex;
       gap: 6px;
@@ -79,12 +76,10 @@
     }
     nav.tabs button.active { color: var(--primary); border-bottom-color: var(--primary); }
 
-    /* Container */
     main { max-width: 1120px; width: 100%; margin: 18px auto; padding: 0 16px 40px; flex: 1; }
     .tab-pane { display: none; }
     .tab-pane.active { display: block; }
 
-    /* Cards & Grid */
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
     @media (max-width: 820px) {
@@ -99,7 +94,7 @@
       box-shadow: 0 1px 4px rgba(0,0,0,0.04);
       margin-bottom: 16px;
     }
-    .card h2 { font-size: 1rem; margin-bottom: 12px; color: var(--primary); display: flex; align-items: center; justify-content: space-between; }
+    .card h2 { font-size: 1rem; margin-bottom: 12px; color: var(--primary); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
     .kpi {
       background: var(--card);
       border: 1px solid var(--border);
@@ -113,7 +108,6 @@
     .kpi.izin { border-left-color: var(--info); }
     .kpi.alfa { border-left-color: var(--danger); }
 
-    /* Inputs & Buttons */
     input[type="text"], input[type="date"], select, textarea {
       width: 100%;
       padding: 10px 12px;
@@ -141,10 +135,8 @@
     .btn:hover { opacity: 0.92; }
     .btn-secondary { background: var(--secondary); }
     .btn-outline { background: #fff; color: var(--text); border: 1px solid #cbd5e1; }
-    .btn-danger { background: var(--danger); }
     .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
 
-    /* Scanner area */
     #reader { width: 100%; border-radius: 10px; overflow: hidden; background: #0f172a; min-height: 220px; }
     .status-pills { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 14px; }
     .pill {
@@ -169,9 +161,9 @@
       display: none;
     }
     .scan-feedback.ok { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .scan-feedback.warn { display: block; background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
     .scan-feedback.err { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
 
-    /* Table */
     .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
     th, td { padding: 10px 10px; border-bottom: 1px solid var(--border); text-align: left; }
@@ -189,23 +181,16 @@
     .badge.A { background: #fee2e2; color: #991b1b; }
     .badge.none { background: #f1f5f9; color: #64748b; }
 
-    /* Barcode Cards for Print */
-    .barcode-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-    @media (max-width: 760px) { .barcode-grid { grid-template-columns: repeat(2, 1fr); } }
-    .bc-card {
-      border: 1px dashed #94a3b8;
+    .hint-box {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: #166534;
+      padding: 10px 12px;
       border-radius: 8px;
-      padding: 12px;
-      text-align: center;
-      background: #fff;
-      page-break-inside: avoid;
+      font-size: 0.82rem;
+      margin-bottom: 12px;
     }
-    .bc-card .school { font-size: 0.7rem; font-weight: 700; color: var(--primary); }
-    .bc-card .name { font-size: 0.88rem; font-weight: 700; margin: 4px 0; }
-    .bc-card .meta { font-size: 0.75rem; color: var(--muted); margin-bottom: 6px; }
-    .bc-card svg { max-width: 100%; height: auto; }
 
-    /* Toast */
     #toast {
       position: fixed;
       bottom: 20px;
@@ -225,17 +210,16 @@
       body { background: #fff; }
       main { margin: 0; padding: 0; max-width: 100%; }
       .card { border: none; box-shadow: none; padding: 0; }
-      .barcode-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
     }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      <h1>e-Presensi Barcode &bull; MDTU AR-RASYID</h1>
-      <p>Yayasan Ar-Rasyid Cirebon &bull; NSDT 311232092224 &bull; TP 2026/2027 &bull; Sinkron e-Raport</p>
+      <h1>e-Presensi Scanner &bull; MDTU AR-RASYID</h1>
+      <p>Terhubung Langsung dengan Kartu Barcode / QR e-Raport &bull; NSDT 311232092224</p>
     </div>
-    <button class="cloud-badge" id="cloudBtn" onclick="syncFromCloud(true)" title="Klik untuk sinkronisasi manual">
+    <button class="cloud-badge" onclick="syncFromCloud(true)" title="Klik untuk sinkronisasi manual">
       <span class="dot" id="cloudDot"></span>
       <span id="cloudText">Menghubungkan...</span>
     </button>
@@ -244,8 +228,7 @@
   <nav class="tabs no-print">
     <button class="active" onclick="switchTab('scan', this)">Scan Presensi</button>
     <button onclick="switchTab('rekap', this)">Rekap Harian</button>
-    <button onclick="switchTab('kartu', this)">Cetak Barcode Santri</button>
-    <button onclick="switchTab('pengaturan', this)">Pengaturan &amp; Sinkron</button>
+    <button onclick="switchTab('pengaturan', this)">Sinkronisasi &amp; Data</button>
   </nav>
 
   <main>
@@ -261,9 +244,14 @@
       <div class="grid-2">
         <div class="card">
           <h2>
-            <span>Scanner Barcode / QR</span>
+            <span>Scan Barcode / QR dari e-Raport</span>
             <input type="date" id="scanDate" style="width:auto;padding:5px 8px;font-size:0.82rem;" onchange="renderAll()" />
           </h2>
+
+          <div class="hint-box">
+            Gunakan langsung <b>Kartu Barcode / QR yang sudah ada di e-Raport</b>. Mendukung scanner USB/Bluetooth maupun kamera HP/laptop.
+          </div>
+
           <div class="status-pills">
             <span class="pill active" data-st="H" onclick="selectStatus('H', this)">Hadir (H)</span>
             <span class="pill" data-st="S" onclick="selectStatus('S', this)">Sakit (S)</span>
@@ -272,12 +260,12 @@
           </div>
 
           <div style="display:flex;gap:8px;margin-bottom:10px;">
-            <input type="text" id="barcodeInput" placeholder="Scan barcode/QR atau ketik NIS lalu Enter..." autofocus />
+            <input type="text" id="barcodeInput" placeholder="Arahkan scanner ke barcode/QR e-Raport..." autofocus />
             <button class="btn" onclick="handleManualScan()">Catat</button>
           </div>
-          <p style="font-size:0.78rem;color:var(--muted);margin-bottom:12px;">
-            Mendukung alat <b>Scanner Barcode USB/Bluetooth</b>, ketik NIS manual, maupun tautan QR Kartu ID Santri (<code>?nis=...</code>).
-          </p>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;color:var(--muted);margin-bottom:12px;cursor:pointer;">
+            <input type="checkbox" id="preventDup" checked /> Cegah scan ganda di hari yang sama (status sama)
+          </label>
 
           <div id="reader"></div>
           <div style="display:flex;gap:8px;margin-top:10px;">
@@ -333,23 +321,12 @@
       </div>
     </section>
 
-    <!-- TAB 3: CETAK KARTU BARCODE -->
-    <section id="tab-kartu" class="tab-pane">
-      <div class="card">
-        <h2 class="no-print">
-          <span>Kartu Barcode Santri (Siap Cetak)</span>
-          <button class="btn btn-sm" onclick="window.print()">Cetak Kartu (A4)</button>
-        </h2>
-        <div class="barcode-grid" id="barcodeGrid"></div>
-      </div>
-    </section>
-
-    <!-- TAB 4: PENGATURAN & SINKRON -->
+    <!-- TAB 3: PENGATURAN & SINKRON -->
     <section id="tab-pengaturan" class="tab-pane">
       <div class="card">
-        <h2>Konfigurasi Sinkronisasi e-Raport (Supabase)</h2>
+        <h2>Sinkronisasi e-Raport (Supabase Cloud)</h2>
         <p style="font-size:0.86rem;color:var(--muted);margin-bottom:14px;">
-          Aplikasi ini terhubung otomatis ke tabel <code>eraport_state</code> (baris <code>mdtu_ar_rasyid_main</code>) yang sama dengan e-Raport &amp; e-Tahfidz MDTU AR-RASYID. Setiap presensi yang dicatat akan langsung disimpan ke <code>localStorage</code> dan dikirim ke Supabase secara otomatis.
+          Terhubung otomatis ke tabel <code>eraport_state</code> (baris <code>mdtu_ar_rasyid_main</code>) yang sama dengan e-Raport MDTU AR-RASYID. Tidak perlu membuat ulang barcode—seluruh scan barcode/QR e-Raport langsung disimpan ke database yang sama.
         </p>
         <div class="grid-2">
           <div>
@@ -364,7 +341,7 @@
               <input type="text" id="cfgTable" placeholder="eraport_state" />
               <input type="text" id="cfgRow" placeholder="mdtu_ar_rasyid_main" />
             </div>
-            <label style="font-size:0.82rem;font-weight:600;">Token Salt QR Portal</label>
+            <label style="font-size:0.82rem;font-weight:600;">Token Salt QR e-Raport</label>
             <input type="text" id="cfgSalt" style="margin-bottom:10px;" />
           </div>
         </div>
@@ -384,7 +361,7 @@
 
   <script>
     const STORAGE_KEY = 'eraport_mdtu_ar_rasyid_v2';
-    const CFG_KEY = 'epresensi_cfg_v1';
+    const CFG_KEY = 'epresensi_cfg_v2';
 
     let config = Object.assign({
       SUPABASE_URL: 'https://twdiyflzdyenmygewvfg.supabase.co',
@@ -398,6 +375,7 @@
     let currentStatus = 'H';
     let html5QrCode = null;
     let syncTimer = null;
+    let lastScan = { code: '', ts: 0 };
 
     const todayStr = () => new Date().toISOString().slice(0, 10);
     document.getElementById('scanDate').value = todayStr();
@@ -417,14 +395,7 @@
     }
 
     function getDefaultState() {
-      return {
-        students: [
-          { nis: '262740001', nama: 'Ahmad Fauzi', kelas: '1A' },
-          { nis: '262740002', nama: 'Siti Aisyah', kelas: '1A' },
-          { nis: '262740003', nama: 'Muhammad Rizky', kelas: '2A' }
-        ],
-        presensiBarcode: {} // { 'YYYY-MM-DD': { 'NIS': { status: 'H', time: '07:15:20' } } }
-      };
+      return { students: [], presensiBarcode: {} };
     }
 
     function loadLocal() {
@@ -478,7 +449,6 @@
           if (showAlert) showToast('Data berhasil disinkronkan dari e-Raport Cloud.');
         } else {
           setCloudBadge('error', 'Data Cloud Kosong');
-          if (showAlert) showToast('Baris data belum ada di Supabase.');
         }
       } catch (e) {
         setCloudBadge('error', 'Mode Lokal');
@@ -508,20 +478,36 @@
       }
     }
 
+    // Parse berbagai format barcode/QR yang sudah ada di e-Raport:
+    // 1. NIS langsung (mis. 262740001)
+    // 2. URL QR Kartu ID Santri (mis. https://...?nis=262740001&t=...)
+    // 3. JSON / teks dengan pemisah
     function parseCode(raw) {
       const s = String(raw || '').trim();
       if (!s) return '';
       if (s.includes('nis=')) {
         try {
-          const u = new URL(s.startsWith('http') ? s : 'https://x.local/' + s);
-          return (u.searchParams.get('nis') || '').trim();
+          const u = new URL(s.startsWith('http') ? s : 'https://x.local/' + (s.startsWith('?') ? s : '?' + s));
+          const n = u.searchParams.get('nis');
+          if (n) return n.trim();
+        } catch (e) {}
+      }
+      if (s.startsWith('{') && s.endsWith('}')) {
+        try {
+          const obj = JSON.parse(s);
+          if (obj.nis || obj.nisn || obj.id) return String(obj.nis || obj.nisn || obj.id).trim();
         } catch (e) {}
       }
       return s;
     }
 
-    function recordAttendance(nisRaw, statusOverride) {
+    function recordAttendance(nisRaw, statusOverride, fromCamera = false) {
       const nis = parseCode(nisRaw);
+      const nowMs = Date.now();
+      // Cooldown 2 detik untuk scan kamera agar tidak terpanggil berulang-ulang
+      if (fromCamera && lastScan.code === nis && (nowMs - lastScan.ts) < 2000) return;
+      lastScan = { code: nis, ts: nowMs };
+
       const date = document.getElementById('scanDate').value || todayStr();
       const fb = document.getElementById('scanFeedback');
       const students = getStudents();
@@ -535,8 +521,17 @@
       }
 
       const status = statusOverride || currentStatus;
-      const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       if (!appState.presensiBarcode[date]) appState.presensiBarcode[date] = {};
+
+      const existing = appState.presensiBarcode[date][student.nis];
+      if (!statusOverride && document.getElementById('preventDup').checked && existing && existing.status === status) {
+        const labelMap = { H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Alfa' };
+        fb.className = 'scan-feedback warn';
+        fb.innerHTML = `<strong>⚠ Sudah tercatat:</strong> ${student.nama} (${student.kelas}) sudah <b>${labelMap[status]}</b> pada ${existing.time}.`;
+        return;
+      }
+
+      const time = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       appState.presensiBarcode[date][student.nis] = { status, time, nama: student.nama, kelas: student.kelas };
 
       const labelMap = { H: 'Hadir', S: 'Sakit', I: 'Izin', A: 'Alfa' };
@@ -587,10 +582,8 @@
       html5QrCode = new Html5Qrcode('reader');
       html5QrCode.start(
         { facingMode: 'environment' },
-        { fps: 10, qrbox: { width: 220, height: 140 } },
-        (decodedText) => {
-          recordAttendance(decodedText);
-        }
+        { fps: 10, qrbox: { width: 230, height: 150 } },
+        (decodedText) => recordAttendance(decodedText, null, true)
       ).then(() => {
         document.getElementById('btnStartCam').style.display = 'none';
         document.getElementById('btnStopCam').style.display = 'inline-flex';
@@ -641,7 +634,6 @@
         `).join('');
       }
 
-      // Update filter kelas
       const kelasSet = [...new Set(students.map(st => st.kelas))].sort();
       const fk = document.getElementById('filterKelas');
       const curK = fk.value;
@@ -649,7 +641,6 @@
       fk.value = curK;
 
       renderRekap();
-      renderBarcodeCards();
     }
 
     function renderRekap() {
@@ -683,26 +674,6 @@
           </tr>
         `;
       }).join('');
-    }
-
-    function renderBarcodeCards() {
-      const grid = document.getElementById('barcodeGrid');
-      const students = getStudents();
-      grid.innerHTML = students.map((st, idx) => `
-        <div class="bc-card">
-          <div class="school">MDTU AR-RASYID CIREBON</div>
-          <div class="name">${st.nama}</div>
-          <div class="meta">NIS: ${st.nis} &bull; Kelas ${st.kelas}</div>
-          <svg id="bc-${idx}"></svg>
-        </div>
-      `).join('');
-      if (typeof JsBarcode !== 'undefined') {
-        students.forEach((st, idx) => {
-          try {
-            JsBarcode(`#bc-${idx}`, st.nis, { format: 'CODE128', width: 1.6, height: 42, displayValue: true, fontSize: 12 });
-          } catch (e) {}
-        });
-      }
     }
 
     function exportCSV() {
