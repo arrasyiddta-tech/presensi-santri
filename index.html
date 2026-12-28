@@ -313,7 +313,12 @@
       <div class="card">
         <h2>
           <span>Rekap Presensi Santri</span>
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;" class="no-print">
+            <select id="syncSemester" style="width:auto;padding:5px 8px;font-size:0.82rem;" title="Semester tujuan di e-Raport" onchange="localStorage.setItem('epresensi_smt_v1', this.value)">
+              <option value="1">Semester 1 (Ganjil)</option>
+              <option value="2">Semester 2 (Genap)</option>
+            </select>
+            <button class="btn btn-sm" onclick="syncRekapKeAbsensiERaport(true)">Kirim S/I/A ke e-Raport</button>
             <button class="btn btn-secondary btn-sm" onclick="exportCSV()">Ekspor CSV</button>
             <button class="btn btn-outline btn-sm" onclick="window.print()">Cetak</button>
           </div>
@@ -340,7 +345,7 @@
       <div class="card">
         <h2>Sinkronisasi e-Raport (Supabase Cloud)</h2>
         <p style="font-size:0.86rem;color:var(--muted);margin-bottom:14px;">
-          Terhubung otomatis ke tabel <code>eraport_state</code> (baris <code>mdtu_ar_rasyid_main</code>) yang sama dengan e-Raport MDTU AR-RASYID. Seluruh scan barcode/QR e-Raport langsung disimpan ke database yang sama.
+          Terhubung otomatis ke tabel <code>eraport_state</code> (baris <code>mdtu_ar_rasyid_main</code>) yang sama dengan e-Raport MDTU AR-RASYID. Seluruh scan barcode/QR e-Raport otomatis menghitung rekap <b>Sakit (S), Izin (I), Alfa (A)</b> dan langsung menyimpannya ke kolom <code>student.absensi[semester]</code> di database yang sama.
         </p>
         <div class="grid-2">
           <div>
@@ -396,6 +401,11 @@
     const todayStr = () => new Date().toISOString().slice(0, 10);
     document.getElementById('scanDate').value = todayStr();
 
+    const savedSmt = localStorage.getItem('epresensi_smt_v1');
+    if (savedSmt && document.getElementById('syncSemester')) {
+      document.getElementById('syncSemester').value = savedSmt;
+    }
+
     function showToast(msg) {
       const t = document.getElementById('toast');
       t.textContent = msg;
@@ -434,7 +444,63 @@
       })).filter(s => s.nis);
     }
 
+    function applyRekapToERaportAbsensi(semesterKey) {
+      if (!appState) return 0;
+      const list = Array.isArray(appState.students) ? appState.students
+        : (Array.isArray(appState.santri) ? appState.santri : []);
+      if (!list.length) return 0;
+
+      const totalMap = {};
+      const allDates = appState.presensiBarcode || {};
+      Object.keys(allDates).forEach(tgl => {
+        const harian = allDates[tgl] || {};
+        Object.keys(harian).forEach(nis => {
+          const st = harian[nis]?.status;
+          if (!totalMap[nis]) totalMap[nis] = { s: 0, i: 0, a: 0 };
+          if (st === 'S') totalMap[nis].s++;
+          else if (st === 'I') totalMap[nis].i++;
+          else if (st === 'A') totalMap[nis].a++;
+        });
+      });
+
+      let updatedCount = 0;
+      list.forEach(student => {
+        const nis = String(student.nis || student.nisn || student.id || '').trim();
+        if (!nis) return;
+        const rekap = totalMap[nis] || { s: 0, i: 0, a: 0 };
+        if (!student.absensi || typeof student.absensi !== 'object') {
+          student.absensi = {};
+        }
+        student.absensi[semesterKey] = {
+          ...(student.absensi[semesterKey] || {}),
+          s: rekap.s,
+          i: rekap.i,
+          a: rekap.a
+        };
+        updatedCount++;
+      });
+
+      return updatedCount;
+    }
+
+    async function syncRekapKeAbsensiERaport(showAlert = true) {
+      const smt = document.getElementById('syncSemester')?.value || '1';
+      const count = applyRekapToERaportAbsensi(smt);
+      if (count === 0) {
+        if (showAlert) showToast('Tidak ada data santri untuk disinkronkan.');
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      setCloudBadge('', 'Menyinkronkan ke e-Raport...');
+      await pushToCloud();
+      if (showAlert) {
+        showToast(`Berhasil mengirim rekap S/I/A (${count} santri) ke Semester ${smt} e-Raport!`);
+      }
+    }
+
     function saveLocalAndSync() {
+      const smt = document.getElementById('syncSemester')?.value || '1';
+      applyRekapToERaportAbsensi(smt);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
       clearTimeout(syncTimer);
       setCloudBadge('', 'Menyimpan...');
@@ -585,7 +651,6 @@
       document.getElementById('barcodeInput').focus();
     }
 
-    // ---- Deteksi & Kontrol Kamera (Anti Error "Cannot clear while scan is ongoing") ----
     async function loadCameras(autoToast = false) {
       const sel = document.getElementById('cameraSelect');
       if (typeof Html5Qrcode === 'undefined') {
@@ -651,7 +716,6 @@
       }
       isCameraBusy = true;
       try {
-        // Selalu bersihkan sesi scan lama jika masih aktif (fix error Android/Chrome)
         if (html5QrCode) {
           try {
             if (html5QrCode.isScanning || isCameraRunning) {
@@ -830,7 +894,6 @@
       if (id === 'scan') document.getElementById('barcodeInput').focus();
     }
 
-    // Init
     document.getElementById('cfgUrl').value = config.SUPABASE_URL;
     document.getElementById('cfgKey').value = config.SUPABASE_ANON_KEY;
     document.getElementById('cfgTable').value = config.SUPABASE_TABLE;
@@ -840,7 +903,6 @@
     loadLocal();
     renderAll();
     syncFromCloud(false);
-    // Hanya deteksi daftar kamera saat awal dibuka (tidak memaksa auto-start agar tidak bentrok di HP)
     loadCameras(false);
     setInterval(() => { if (document.visibilityState === 'visible') syncFromCloud(false); }, 15000);
   </script>
